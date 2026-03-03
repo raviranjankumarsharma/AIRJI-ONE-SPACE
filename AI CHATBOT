@@ -1,0 +1,110 @@
+// tailwind.config.ts
+const config = {
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          50: '#f0f7ff',
+          100: '#e0effe',
+          500: '#3b82f6', // Primary Blue
+          900: '#1e3a8a', // Deep Professional Blue
+        },
+        surface: '#ffffff',
+        accent: '#f8fafc',
+      },
+      borderRadius: {
+        'xl': '1rem',
+        '2xl': '1.5rem',
+      },
+      boxShadow: {
+        'premium': '0 10px 40px -10px rgba(0, 0, 0, 0.05)',
+      }
+    },
+  },
+} // src/app/api/chat/route.ts
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { NextResponse } from "next/server";
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+
+export async function POST(req: Request) {
+  const { messages, type } = await req.json();
+  const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+
+  // System Prompt Engineering for "Airji One Space"
+  const systemPrompt = type === 'career' 
+    ? "Generate a structured career roadmap in JSON format. Include salary, risk, and time."
+    : "You are the Airji One Space Assistant. Explain complex topics in a mix of simple Hindi and English (Hinglish) for Indian students.";
+
+  try {
+    const chat = model.startChat({
+      history: [{ role: "user", parts: [{ text: systemPrompt }] }],
+    });
+
+    const result = await chat.sendMessage(messages[messages.length - 1].content);
+    const response = await result.response;
+    
+    return NextResponse.json({ text: response.text() });
+  } catch (error) {
+    return NextResponse.json({ error: "AI Engine Overload" }, { status: 500 });
+  }
+}// src/components/chat/ChatInterface.tsx
+"use client";
+import { useState } from 'react';
+
+export default function ChatInterface() {
+  const [input, setInput] = useState("");
+  const [messages, setMessages] = useState([{ role: 'ai', content: 'Namaste! Main Airji One Space AI hoon. Aaj kya seekhna hai?' }]);
+
+  return (
+    <div className="flex flex-col h-[70vh] max-w-4xl mx-auto bg-white rounded-2xl shadow-premium border border-slate-100 overflow-hidden">
+      {/* Message Area */}
+      <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-accent/30">
+        {messages.map((m, i) => (
+          <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            <div className={`max-w-[80%] p-4 rounded-2xl ${
+              m.role === 'user' 
+              ? 'bg-brand-500 text-white rounded-tr-none' 
+              : 'bg-white text-slate-700 shadow-sm border border-slate-100 rounded-tl-none'
+            }`}>
+              <p className="text-sm leading-relaxed">{m.content}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Input Area */}
+      <div className="p-4 bg-white border-t border-slate-100">
+        <div className="relative flex items-center">
+          <input 
+            className="w-full p-4 pr-16 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all"
+            placeholder="Ask anything (e.g., Explain Quantum Physics in Hinglish...)"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+          />
+          <button className="absolute right-2 bg-brand-500 text-white px-4 py-2 rounded-lg hover:bg-brand-600 transition-colors">
+            Send
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}// src/components/jobs/JobCard.tsx
+export const JobCard = ({ job }) => (
+  <div className="p-5 bg-white border border-slate-100 rounded-2xl hover:shadow-lg transition-shadow">
+    <div className="flex justify-between items-start mb-4">
+      <span className="bg-brand-50 text-brand-500 text-xs font-bold px-3 py-1 rounded-full uppercase">
+        {job.department}
+      </span>
+      <p className="text-xs text-slate-400">Last Date: {job.deadline}</p>
+    </div>
+    <h3 className="text-lg font-bold text-slate-800 mb-2">{job.title}</h3>
+    <div className="grid grid-cols-2 gap-4 text-sm text-slate-500">
+      <div>🚀 Eligibility: <span className="text-slate-700">{job.eligibility}</span></div>
+      <div>💰 Salary: <span className="text-slate-700">{job.payScale}</span></div>
+    </div>
+    <button className="w-full mt-5 bg-slate-900 text-white py-2 rounded-xl font-medium hover:bg-black transition-all">
+      Apply Details
+    </button>
+  </div>
+);
